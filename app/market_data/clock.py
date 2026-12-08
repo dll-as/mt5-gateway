@@ -3,7 +3,7 @@ from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-import numpy as np
+import numpy as np # type: ignore
 
 NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
