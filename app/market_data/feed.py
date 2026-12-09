@@ -66,7 +66,8 @@ def connect():
       "login": int(os.environ["MT5_LOGIN"]),
       "password": os.environ["MT5_PASSWORD"],
       "server": os.environ["MT5_SERVER"],
-      "timeout": 60000,
+      "timeout": 120000,
+      "portable": True,
    }
 
    while not STOP.is_set():
