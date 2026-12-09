@@ -61,9 +61,17 @@ def dt(server_ts):
 
 
 def connect():
+   kw = {
+      "path": r"C:\Program Files\MetaTrader 5\terminal64.exe",
+      "login": int(os.environ["MT5_LOGIN"]),
+      "password": os.environ["MT5_PASSWORD"],
+      "server": os.environ["MT5_SERVER"],
+      "timeout": 60000,
+   }
+
    while not STOP.is_set():
       with LOCK:
-         if mt5.initialize() and mt5.account_info() is not None:
+         if mt5.initialize(**kw) and mt5.account_info() is not None:
             return True
          log.warning("mt5 not ready: %s", mt5.last_error())
       STOP.wait(5)
