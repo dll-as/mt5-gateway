@@ -76,13 +76,6 @@ RUN mkdir -p /config/.wine "$WINE_TEMPLATE" && chown -R abc:abc /config/.wine "$
 USER abc
 RUN /scripts/bake-wine-template.sh runtime
 
-# USER abc
-# RUN set -eux; \
-#   t="$WINE_TEMPLATE/drive_c/users/abc/AppData/Roaming/MetaQuotes/Terminal"; \
-#   for d in "$t"/*/liveupdate; do rm -rf "$d"; mkdir "$d"; chmod 555 "$d"; done; \
-#   rm -f "$WINE_TEMPLATE/drive_c/Program Files/MetaTrader 5/"{MetaEditor64,metatester64}.exe
-# USER root
-
 ARG MT5_SETUP_URL=https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe
 ARG MT5_SETUP_SHA256=a879492dd9d7b168d0538edd1c0dc5604ca43dc0951825b3501818e8b18f4c93
 # Release CI passes the commit sha, which rebuilds this layer on each release.
@@ -93,6 +86,13 @@ ARG MT5_VERIFY_TERMINAL=1
 ARG MT5_TERMINAL_SOURCE="/mnt/terminal/Program Files/MetaTrader 5"
 RUN --mount=type=bind,from=terminal-source,source=/opt/wine-template/drive_c,target=/mnt/terminal \
   test -n "$MT5_LAYER_REV" && /scripts/bake-wine-template.sh terminal
+
+RUN set -eux; \
+  t="$WINE_TEMPLATE/drive_c/users/abc/AppData/Roaming/MetaQuotes/Terminal"; \
+  for d in "$t"/*/liveupdate; do rm -rf "$d"; mkdir "$d"; chmod 555 "$d"; done; \
+  rm -f "$WINE_TEMPLATE/drive_c/Program Files/MetaTrader 5/"{MetaEditor64,metatester64}.exe
+USER root
+
 USER root
 
 COPY app /app
