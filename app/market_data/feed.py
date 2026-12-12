@@ -304,7 +304,6 @@ def seed(builder, s):
             float(r["low"]) - h, float(r["close"]) - h, int(r["tick_volume"])]
          )
 
-
 def heartbeat():
    with LOCK:
       info = mt5.terminal_info()
