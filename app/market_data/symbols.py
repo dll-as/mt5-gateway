@@ -13,7 +13,8 @@ EXTRA_SYMBOLS = {"NACUSD", "SPCUSD", "USOIL", "USDJPY", "USDCHF"}
 ALIASES = {"GOLD": "XAUUSD", "SILVER": "XAGUSD"}
 
 
-MARKUP_FACTOR = float(os.getenv("MARKUP_FACTOR", "1"))
+MARKUP_FACTOR = float(os.getenv("MARKUP_FACTOR", "0"))
+SWAP_POINTS = 1
 
 KINDS = {
    "forex": {"commission": 7, "leverage": 500, "max_lot": 50},
@@ -98,19 +99,30 @@ def spread_points(info):
          return max(int(np.median(sp)), 1)
    return max(int(info.spread), 1)
 
+def swaps(info):
+   account = mt5.account_info()
+   tick = mt5.symbol_info_tick(info.name)
+   if info.swap_mode != SWAP_POINTS or account is None or account.currency != "USD" or tick is None or tick.ask <= 0:
+      return "0", "0"
+   return tuple(
+      str(round(mt5.order_calc_profit(
+         mt5.ORDER_TYPE_BUY, info.name, 1.0, tick.ask, tick.ask + points * info.point
+      ) or 0.0, 4))
+      for points in (info.swap_long, info.swap_short)
+   )
 
 def row(name, info, spread_pts):
    cfg = KINDS[kind_of(name)]
-   digits = int(info.digits)
    point = Decimal(str(info.point))
    markup_pts = max(int(round(spread_pts * MARKUP_FACTOR)), 0)
-   stop_pts = max(int(info.trade_stops_level), spread_pts)
    max_lot = min(Decimal(str(info.volume_max)), Decimal(cfg["max_lot"]))
-   base, quote = PAIR_OVERRIDES.get(name, (name[:3], name[3:]))
+   quote = info.currency_profit
+   base = name[:-len(quote)] if name.endswith(quote) else name
    return (
-      name, kind_of(name), base, quote, digits,
+      name, kind_of(name), base, quote, int(info.digits),
       str(Decimal(str(info.trade_contract_size))),
       str(Decimal(str(info.volume_min))), str(max_lot), str(Decimal(str(info.volume_step))),
       cfg["leverage"], str(cfg["commission"]),
-      str(point * markup_pts), str(point * stop_pts),
+      str(point * markup_pts), str(point * int(info.trade_stops_level)),
+      *swaps(info),
    )

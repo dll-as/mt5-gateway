@@ -77,12 +77,15 @@ class Store:
    def sync_symbols(self, rows):
       sql = (
          "INSERT INTO sim_symbols (id, symbol, kind, base_ccy, quote_ccy, digits, contract_size, min_lot, max_lot, "
-         "lot_step, max_leverage, commission_per_lot, spread_markup, min_stop_distance) "
+         "lot_step, max_leverage, commission_per_lot, spread_markup, min_stop_distance, swap_long, swap_short) "
          "VALUES ((SELECT COALESCE(max(id), 0) + 1 FROM sim_symbols), %s::text, %s::text, %s::text, %s::text, "
          "%s::smallint, %s::numeric, %s::numeric, %s::numeric, %s::numeric, %s::int, %s::numeric, %s::numeric, "
-         "%s::numeric) ON CONFLICT (symbol) DO UPDATE SET kind = EXCLUDED.kind, base_ccy = EXCLUDED.base_ccy, "
-         "quote_ccy = EXCLUDED.quote_ccy, digits = EXCLUDED.digits, contract_size = EXCLUDED.contract_size, "
-         "min_lot = EXCLUDED.min_lot, max_lot = EXCLUDED.max_lot, lot_step = EXCLUDED.lot_step"
+         "%s::numeric, %s::numeric, %s::numeric) ON CONFLICT (symbol) DO UPDATE SET kind = EXCLUDED.kind, "
+         "base_ccy = EXCLUDED.base_ccy, quote_ccy = EXCLUDED.quote_ccy, digits = EXCLUDED.digits, "
+         "contract_size = EXCLUDED.contract_size, min_lot = EXCLUDED.min_lot, max_lot = EXCLUDED.max_lot, "
+         "lot_step = EXCLUDED.lot_step, spread_markup = EXCLUDED.spread_markup, "
+         "min_stop_distance = EXCLUDED.min_stop_distance, swap_long = EXCLUDED.swap_long, "
+         "swap_short = EXCLUDED.swap_short"
       )
       conn = self.db()
       with conn.transaction():
