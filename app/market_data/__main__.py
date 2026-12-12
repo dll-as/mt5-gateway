@@ -18,11 +18,11 @@ STOP = feed.STOP
 DSN = os.environ["DATABASE_URL"]
 CHANNEL = os.getenv("CENTRIFUGO_PX_PREFIX", "market:")
 REPAIR_SECONDS = int(os.getenv("REPAIR_SECONDS", "60"))
-CENT_EVERY = int(os.getenv("CENT_EVERY_MS", "250")) / 1000
+CENT_EVERY = int(os.getenv("CENT_EVERY_MS", "100")) / 1000
 LIVE_EVERY = int(os.getenv("LIVE_EVERY_MS", "250")) / 1000
-POLL = int(os.getenv("POLL_INTERVAL_MS", "100")) / 1000
+POLL = int(os.getenv("POLL_INTERVAL_MS", "50")) / 1000
 INTERVAL = {"forex": POLL, "metal": POLL, "index": POLL, "energy": POLL, "crypto": POLL}
-LOOP = 0.05
+LOOP = 0.02
 
 SINK = None
 CLOSED = threading.Event()
