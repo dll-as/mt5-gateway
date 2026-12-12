@@ -93,8 +93,6 @@ RUN set -eux; \
   rm -f "$WINE_TEMPLATE/drive_c/Program Files/MetaTrader 5/"{MetaEditor64,metatester64}.exe
 USER root
 
-USER root
-
 COPY app /app
 
 EXPOSE 5001
