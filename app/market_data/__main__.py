@@ -49,6 +49,7 @@ def maintenance(syms):
    STOP.wait(feed.HISTORY_DELAY)
 
    pending = list(syms)
+   born = None
    while pending and not STOP.is_set():
       s = pending[0]
       if not s.clock.ready:
@@ -56,6 +57,7 @@ def maintenance(syms):
          STOP.wait(1)
          continue
       try:
+         born = born or st.started()
          feed.backfill(st, s)
          pending.pop(0)
          STOP.wait(feed.SYMBOL_PAUSE)
@@ -65,8 +67,23 @@ def maintenance(syms):
          STOP.wait(10)
 
    loops = 0
+   since, full = None, False
    while not STOP.wait(REPAIR_SECONDS):
       try:
+         started = st.started()
+         full = full or (born is not None and started != born)
+         born = started
+         while not feed.GAPS.empty():
+            gap = feed.GAPS.get()
+            since = gap if since is None else min(since, gap)
+         if full or since is not None:
+            for s in syms:
+               if full:
+                  feed.backfill(st, s)
+               if since is not None:
+                  feed.backfill(st, s, since)
+            since, full = None, False
+
          now = time.time()
          rows = []
          for s in syms:
@@ -168,18 +185,20 @@ def main():
 
          ticks.extend(out)
          px[s.name] = s.pending = out[-1]
-         if t0 >= s.next_live:
-            s.next_live = t0 + LIVE_EVERY
-            live.update(poller.live_blobs(s, builder))
+         s.dirty = True
 
       for s in syms:
+         if s.dirty and t0 >= s.next_live:
+            s.next_live = t0 + LIVE_EVERY
+            s.dirty = False
+            live.update(poller.live_blobs(s, builder))
          if s.pending is not None and t0 >= s.next_cent:
             s.next_cent = t0 + CENT_EVERY
             msgs[CHANNEL + s.name] = s.pending
             s.pending = None
       if msgs:
          cent_pub.submit(msgs)
-      if ticks and redis_pub is not None:
+      if (ticks or live) and redis_pub is not None:
          redis_pub.submit(px, live, ticks)
 
       if polled:
@@ -198,7 +217,9 @@ def main():
                builder.roll(s.name, s.clock.to_server(now))
          if t0 >= next_beat:
             next_beat = t0 + 5
-            feed.heartbeat()
+            if feed.heartbeat():
+               for s in syms:
+                  s.seeded = False
 
       STOP.wait(max(0.001, LOOP - (time.monotonic() - t0)) if active else 1.0)
 

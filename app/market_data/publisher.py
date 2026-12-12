@@ -5,6 +5,7 @@ import base64
 
 import redis  # type: ignore
 import requests
+import time
 
 log = logging.getLogger("publisher")
 
@@ -27,16 +28,18 @@ class RedisPublisher(threading.Thread):
             log.warning("redis queue full, dropped=%d", self.dropped)
 
    def run(self):
+      px, live, ticks = {}, {}, []
       while True:
-         px, live, ticks = self.q.get()
          try:
+            item = self.q.get(timeout=0.01 if ticks else None)
             while True:
-               p2, l2, t2 = self.q.get_nowait()
-               px.update(p2)
-               live.update(l2)
-               ticks.extend(t2)
+               px.update(item[0])
+               live.update(item[1])
+               ticks.extend(item[2])
+               item = self.q.get_nowait()
          except queue.Empty:
             pass
+         chunk = ticks[:5000]
          try:
             p = self.rdb.pipeline(transaction=False)
             if px:
@@ -45,12 +48,17 @@ class RedisPublisher(threading.Thread):
             if live:
                p.hset("live", mapping=live)
                p.expire("live", 5)
-            for v in ticks:
+            for v in chunk:
                p.xadd("ticks", {"d": v}, maxlen=200000, approximate=True)
-               # p.publish("ticks", v)
             p.execute()
          except redis.RedisError as e:
             log.warning("redis: %s", e)
+            del ticks[:-200000]
+            time.sleep(1)
+            continue
+         del ticks[:len(chunk)]
+         px.clear()
+         live.clear()
 
 
 class CentrifugoPublisher(threading.Thread):

@@ -23,12 +23,13 @@ def week_offsets(times):
 
 
 class Clock:
-   __slots__ = ("starts", "offs", "pending", "next_obs")
+   __slots__ = ("starts", "offs", "pending", "pending_at", "next_obs")
 
    def __init__(self):
       self.starts = ()
       self.offs = ()
       self.pending = None
+      self.pending_at = 0.0
       self.next_obs = 0.0
 
    @property
@@ -62,10 +63,11 @@ class Clock:
       if off == cur:
          self.pending = None
          return True
-      if cur is None or self.pending == off:
+      if cur is None or (self.pending == off and wall - self.pending_at >= 30):
          self.adopt(off, ms // 1000)
          return True
-      self.pending = off
+      if self.pending != off:
+         self.pending, self.pending_at = off, wall
       return False
 
    def adopt(self, off, at):

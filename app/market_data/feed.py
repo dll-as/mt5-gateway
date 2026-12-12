@@ -2,6 +2,7 @@ import logging
 import os
 import threading
 import time
+import queue
 from datetime import datetime, timezone
 
 import MetaTrader5 as mt5  # type: ignore
@@ -14,6 +15,8 @@ from .clock import Clock
 log = logging.getLogger("feed")
 LOCK = threading.RLock()
 STOP = threading.Event()
+GAPS = queue.SimpleQueue()
+_down = [None]
 
 BACKFILL_DAYS = int(os.getenv("BACKFILL_DAYS", "365"))
 M1_DAYS = int(os.getenv("BACKFILL_M1_DAYS", "14"))
@@ -37,7 +40,7 @@ class Sym:
    __slots__ = (
       "id", "name", "kind", "broker", "digits", "half", "clock", "cursor",
       "next_poll", "next_cent", "next_live", "last_q", "pending", "seeded",
-      "scale"
+      "scale", "dirty"
    )
 
    def __init__(self, sid, name, kind, broker, digits, markup, clock):
@@ -53,6 +56,7 @@ class Sym:
       self.last_q = None
       self.pending = None
       self.seeded = False
+      self.dirty = False
       self.scale = 10 ** digits
 
 
@@ -78,8 +82,12 @@ def connect():
       STOP.wait(5)
    return False
 
+def mark_down():
+   if _down[0] is None:
+      _down[0] = int(time.time())
 
 def reconnect(syms):
+   mark_down()
    with LOCK:
       mt5.shutdown()
    if not connect():
@@ -88,6 +96,7 @@ def reconnect(syms):
       for s in syms:
          mt5.symbol_select(s.broker, True)
          s.cursor = None
+         s.seeded = False
    return True
 
 
@@ -200,7 +209,7 @@ def pull(st, s, tf, from_utc, to_utc):
       STOP.wait(HISTORY_PAUSE)
 
 
-def backfill(st, s):
+def backfill(st, s, since=None):
    now = int(time.time())
    bounds = st.bounds(s.id)
    for tf in TFS:
@@ -213,7 +222,8 @@ def backfill(st, s):
       else:
          if lo > floor + 3 * 86400:
             jobs.append((floor, lo + sec * 3))
-         jobs.append((max(hi - sec * OVERLAP_BARS, floor), now))
+         start = hi if since is None else min(hi, since)
+         jobs.append((max(start - sec * OVERLAP_BARS, floor), now))
       for a, b in jobs:
          log.info("backfill %s tf=%d %s -> %s", s.name, tf, dt(a).isoformat(timespec="minutes"), dt(b).isoformat(timespec="minutes"))
          pull(st, s, tf, a, b)
@@ -299,7 +309,12 @@ def heartbeat():
    with LOCK:
       info = mt5.terminal_info()
    if info is None or not info.connected:
-      return
+      mark_down()
+      return False
+   recovered = _down[0] is not None
+   if recovered:
+      GAPS.put(_down[0])
+      _down[0] = None
    try:
       if not _beat_ready[0]:
          os.makedirs(os.path.dirname(HEARTBEAT) or ".", exist_ok=True)
@@ -308,3 +323,4 @@ def heartbeat():
          f.write(str(int(time.time())))
    except OSError as e:
       log.warning("heartbeat: %s", e)
+   return recovered

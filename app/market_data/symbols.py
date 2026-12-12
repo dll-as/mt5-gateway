@@ -33,6 +33,8 @@ KIND_OVERRIDES = {
    "USDCHF": "forex",
 }
 
+PAIR_OVERRIDES = {"USOIL": ("OIL", "USD")}
+
 def canonical(info):
    m = STEM.match(info.name.upper())
    if not m:
@@ -104,8 +106,9 @@ def row(name, info, spread_pts):
    markup_pts = max(int(round(spread_pts * MARKUP_FACTOR)), 0)
    stop_pts = max(int(info.trade_stops_level), spread_pts)
    max_lot = min(Decimal(str(info.volume_max)), Decimal(cfg["max_lot"]))
+   base, quote = PAIR_OVERRIDES.get(name, (name[:3], name[3:]))
    return (
-      name, kind_of(name), name[:3], name[3:], digits,
+      name, kind_of(name), base, quote, digits,
       str(Decimal(str(info.trade_contract_size))),
       str(Decimal(str(info.volume_min))), str(max_lot), str(Decimal(str(info.volume_step))),
       cfg["leverage"], str(cfg["commission"]),

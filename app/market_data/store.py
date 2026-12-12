@@ -71,6 +71,9 @@ class Store:
          (days * 1440,),
       )
 
+   def started(self):
+      return self.db().execute("SELECT pg_postmaster_start_time()").fetchone()[0]
+
    def sync_symbols(self, rows):
       sql = (
          "INSERT INTO sim_symbols (id, symbol, kind, base_ccy, quote_ccy, digits, contract_size, min_lot, max_lot, "
