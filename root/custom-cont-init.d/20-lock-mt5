@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+
+prefix=/config/.wine
+template="${WINE_TEMPLATE:-/opt/wine-template}"
+exe="drive_c/Program Files/MetaTrader 5/terminal64.exe"
+lock="$prefix/drive_c/users/abc/AppData/Roaming/MetaQuotes/Terminal/D0E8209F77C8CF37AD8BF550E51FF075/liveupdate"
+
+if [ ! -e "$prefix/drive_c/windows/mono" ]; then
+    mkdir -p "$prefix"
+    cp -a "$template/." "$prefix/"
+    chown -R abc:abc "$prefix"
+fi
+
+if ! cmp -s "$template/$exe" "$prefix/$exe"; then
+    cp -a "$template/$exe" "$prefix/$exe"
+    chown abc:abc "$prefix/$exe"
+fi
+
+rm -rf "$lock"
+mkdir -p "$lock"
+touch "$lock/.keep"
+chown -R root:root "$lock"
+chmod 555 "$lock"
